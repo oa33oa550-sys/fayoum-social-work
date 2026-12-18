@@ -63,6 +63,21 @@ nav button i{display:block;font-style:normal;font-size:20px}
 .sw input:checked+i::after{transform:translateX(-20px)}
 .sw input:focus-visible+i{outline:3px solid var(--sun);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.cap{animation:none}.hi span,.ask{animation:none;opacity:1}.toast,.sw i,.sw i::after{transition:none}}
+nav button{position:relative}
+.dot{position:absolute;top:0;inset-inline-end:calc(50% - 28px);background:var(--cor);color:#fff;border-radius:10px;font:700 11px Cairo;font-style:normal;padding:0 6px;min-width:18px;text-align:center}
+.stat{text-align:center}.stat b{font-size:26px;color:var(--indtxt)}
+.msgs{height:55vh;overflow-y:auto;padding:4px;background:var(--card);border-radius:18px}
+.msg{position:relative;width:fit-content;max-width:85%;padding:8px 14px;border-radius:14px;margin:6px 0;background:var(--soft);color:var(--ink);font-size:14px;white-space:pre-wrap;word-break:break-word}
+.msg.me{margin-inline-start:auto;background:var(--ind);color:#fff}
+.msg b{display:block;font-size:12px;opacity:.8}
+.msg small{display:block;opacity:.7;font-size:11px;margin-top:2px}
+.mdel{position:absolute;top:2px;left:6px;background:none;border:0;color:inherit;opacity:.6;cursor:pointer;font-size:12px}
+.pin{position:relative;background:var(--soft);color:var(--ink);border-inline-start:4px solid var(--sun);border-radius:12px;padding:8px 34px 8px 12px;margin:8px 0;font-size:13px;white-space:pre-wrap;max-height:96px;overflow:auto}
+.pin b{display:block;font-size:12px;opacity:.8}
+.mpin{position:absolute;top:2px;left:30px;background:none;border:0;color:inherit;opacity:.7;cursor:pointer;font-size:12px}
+.mn{background:var(--sun);color:#1e1b4b;border-radius:6px;padding:0 4px;font-weight:700}
+.msg.ment{outline:2px solid var(--sun)}
+.pinb{position:absolute;top:10px;left:52px;background:none;border:0;color:var(--indtxt);font:600 12px Cairo;cursor:pointer}
 </style>
 </head>
 <body>
@@ -71,7 +86,7 @@ nav button i{display:block;font-style:normal;font-size:20px}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithPopup,GoogleAuthProvider,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,addDoc,collection,getDocs,query,where,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,addDoc,collection,getDocs,query,where,serverTimestamp,onSnapshot,orderBy,limit,getCountFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig={
   apiKey:"AIzaSyAQ3Y5o6SfoyvE2YD_g8qyCuSirHtU75dY",
@@ -91,7 +106,7 @@ $("#themeBtn").onclick=()=>setTheme(document.documentElement.dataset.theme==="da
 setTheme(document.documentElement.dataset.theme);
 const T={announcement:"📢 إعلان",assignment:"📝 تكليف",research:"🔬 بحث",lecture:"🎓 محاضرة"};
 const M={pdf:"📄 فتح ملف PDF",audio:"🎧 استماع للشرح",video:"🎬 مشاهدة الفيديو",link:"🔗 فتح الرابط"};
-let pendT,U=null,P=null,subjects=[],posts=[],tab="home",curSub=null,curType="all";
+let pendT,unsubMen=[],unsubPin,unsubLock,chatLocked=false,unsubPosts,unsubChat,newCnt=0,chatRoom=null,U=null,P=null,subjects=[],posts=[],tab="home",curSub=null,curType="all";
 const isMgr=()=>P&&(P.role==="admin"||P.role==="leader");
 const err=e=>alert("تعذر تنفيذ العملية: "+(e.code||e.message));
 const subName=id=>subjects.find(s=>s.id===id)?.name||"";
@@ -101,7 +116,7 @@ const sortNew=a=>a.sort((x,y)=>(y.createdAt?.seconds||0)-(x.createdAt?.seconds||
 
 /* ---------- تسجيل الدخول ---------- */
 function loginView(){
-  app.innerHTML=`<div class="center"><div class="hero"><div class="cap">🎓</div><h1 class="hi">${"مرحباً بك أيها الأخصائي المميز".split(" ").map((w,i)=>`<span style="--d:${i}">${w}</span>`).join(" ")}</h1><span class="ask">هل أنت جاهز للدراسة؟</span></div><p class="sub" style="text-align:center;margin-top:8px">تطبيق الفرقة الأولى - الخدمة الاجتماعية</p>
+  app.innerHTML=`<div class="center"><div class="hero"><div class="cap">🎓</div><h1 class="hi">${"مرحباً بك أيها الأخصائي المميز".split(" ").map((w,i)=>`<span style="--d:${i}">${w}</span>`).join(" ")}</h1><span class="ask">هل أنت جاهز للدراسة؟</span></div><p class="sub" style="text-align:center;margin-top:8px">تطبيق الفرقة الأولى - الخدمة الاجتماعية<br>الإصدار 2</p>
   <div class="card" style="margin-top:20px"><input id="em" type="email" placeholder="البريد الإلكتروني" dir="ltr" autocomplete="email">
   <input id="pw" type="password" placeholder="كلمة المرور (6 أحرف على الأقل)" dir="ltr" autocomplete="current-password">
   <button class="btn" onclick="doLogin()">دخول</button> <button class="btn alt" onclick="doSignup()">إنشاء حساب جديد</button>
@@ -131,7 +146,7 @@ function pendingView(){
   app.innerHTML=`<div class="center"><h1>⏳ بانتظار الموافقة</h1><p class="sub">تم تسجيلك. المقرر هيراجع بياناتك ويفعّل حسابك.</p>
   <p><button class="btn" onclick="location.reload()">تحديث</button> <button class="btn ghost" onclick="logout()">خروج</button></p></div>`;
   clearInterval(pendT);
-  pendT=setInterval(async()=>{try{const s=await getDoc(doc(db,"users",U.uid));if(s.exists()&&s.data().approved){clearInterval(pendT);P=s.data();await load();tab="home";render()}}catch(e){}},8000);
+  pendT=setInterval(async()=>{try{const s=await getDoc(doc(db,"users",U.uid));if(s.exists()&&s.data().approved){clearInterval(pendT);P=s.data();await load();tab="home";render();watchPosts();beat()}}catch(e){}},8000);
 }
 
 /* ---------- تحميل البيانات ---------- */
@@ -142,35 +157,37 @@ async function load(){
   posts=sortNew((await getDocs(q)).docs.map(d=>({id:d.id,...d.data()})));
 }
 function card(p){
-  return `<div class="card"><span class="b ${p.type}">${T[p.type]||""}</span><span class="sub">${esc(subName(p.subjectId))}</span>
+  return `<div class="card">${p.pinned?"📌 ":""}<span class="b ${p.type}">${T[p.type]||""}</span><span class="sub">${esc(subName(p.subjectId))}</span>
   <h3>${esc(p.title)}</h3>${p.body?`<p>${esc(p.body)}</p>`:""}${p.due?`<p class="due">⏰ آخر موعد: ${esc(p.due)}</p>`:""}
   ${okUrl(p.url)?`<a class="btn" target="_blank" rel="noopener" href="${esc(p.url)}">${M[p.mediaType]||M.link}</a>`:""}
   <small>${dt(p)} - ${esc(p.authorName||"")} - ${p.hall?"مدرج "+p.hall:"كل المدرجات"}</small>
-  ${isMgr()?`<button class="del" onclick="delPost('${p.id}')">حذف</button>`:""}</div>`;
+  ${isMgr()?`<button class="pinb" onclick="pinPost('${p.id}',${!p.pinned})">${p.pinned?"إلغاء التثبيت":"📌 تثبيت"}</button><button class="del" onclick="delPost('${p.id}')">حذف</button>`:""}</div>`;
 }
+W.pinPost=async(id,v)=>{try{await updateDoc(doc(db,"posts",id),{pinned:v})}catch(e){err(e)}};
 W.delPost=async id=>{if(!confirm("حذف هذا المنشور؟"))return;try{await deleteDoc(doc(db,"posts",id));posts=posts.filter(p=>p.id!==id);render()}catch(e){err(e)}};
 
 /* ---------- الشاشات ---------- */
 function shell(inner){
   const role=P.role==="admin"?"الأدمن":P.role==="leader"?"مقرر مدرج "+P.hall:"مدرج "+P.hall;
-  const tabs=[["home","📢","الإعلانات"],["subjects","📚","المواد"],...(isMgr()?[["manage","⚙️","الإدارة"]]:[]),["me","👤","حسابي"]];
+  const tabs=[["home","📢","الإعلانات"],["subjects","📚","المواد"],["chat","💬","الدردشة"],...(isMgr()?[["manage","⚙️","الإدارة"]]:[]),["me","👤","حسابي"]];
   app.innerHTML=`<header><b>🎓 الخدمة الاجتماعية</b><span>${esc(P.name)} - ${role}</span></header><main>${inner}</main>
-  <nav>${tabs.map(t=>`<button class="${tab===t[0]?"on":""}" onclick="go('${t[0]}')"><i>${t[1]}</i>${t[2]}</button>`).join("")}</nav>`;
+  <nav>${tabs.map(t=>`<button class="${tab===t[0]?"on":""}" onclick="go('${t[0]}')"><i>${t[1]}</i>${t[2]}</button>`).join("")}</nav>`;paintDot();
 }
-W.go=t=>{tab=t;curSub=null;curType="all";render()};
-function render(){({home,subjects:subjectsView,manage,me})[tab]()}
+W.go=t=>{if(t!=="chat"){if(unsubChat){unsubChat();unsubChat=null}if(unsubPin){unsubPin();unsubPin=null}}tab=t;curSub=null;curType="all";if(t==="home")newCnt=0;render()};
+function render(){({home,subjects:subjectsView,chat:chatView,manage,me})[tab]()}
 function home(){
   const today=new Date().toISOString().slice(0,10);
-  const ann=posts.filter(p=>p.type==="announcement");
-  const soon=posts.filter(p=>p.type!=="announcement"&&p.due&&p.due>=today).sort((a,b)=>a.due>b.due?1:-1);
-  shell(`<h2>📢 آخر الإعلانات</h2>${ann.map(card).join("")||'<p class="empty">مفيش إعلانات حالياً</p>'}
+  const pin=posts.filter(p=>p.pinned);
+  const ann=posts.filter(p=>p.type==="announcement"&&!p.pinned);
+  const soon=posts.filter(p=>p.type!=="announcement"&&!p.pinned&&p.due&&p.due>=today).sort((a,b)=>a.due>b.due?1:-1);
+  shell(`${pin.length?`<h2>📌 مثبّت</h2>${pin.map(card).join("")}`:""}<h2>📢 آخر الإعلانات</h2>${ann.map(card).join("")||'<p class="empty">مفيش إعلانات حالياً</p>'}
   <h2>⏰ مواعيد التسليم القادمة</h2>${soon.map(card).join("")||'<p class="empty">مفيش مواعيد قريبة</p>'}`);
 }
 function subjectsView(){
   if(!curSub){
     return shell(`<h2>📚 موادك</h2>${subjects.map(s=>`<div class="card" onclick="openSub('${s.id}')" style="cursor:pointer"><h3>${esc(s.name)}</h3><small>${posts.filter(p=>p.subjectId===s.id).length} منشور</small></div>`).join("")||'<p class="empty">لسه المواد ما اتضافتش</p>'}`);
   }
-  const list=posts.filter(p=>p.subjectId===curSub&&(curType==="all"||p.type===curType));
+  const list=posts.filter(p=>p.subjectId===curSub&&(curType==="all"||p.type===curType)).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0));
   const chips=[["all","الكل"],["lecture","المحاضرات"],["assignment","التكليفات"],["research","الأبحاث"],["announcement","الإعلانات"]];
   shell(`<button class="chip" onclick="openSub(null)">رجوع للمواد</button><h2>${esc(subName(curSub))}</h2>
   <div class="chips">${chips.map(c=>`<button class="chip ${curType===c[0]?"on":""}" onclick="setType('${c[0]}')">${c[1]}</button>`).join("")}</div>
@@ -190,7 +207,7 @@ async function manage(){
   const adm=P.role==="admin";
   const subOpts=subjects.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("");
   const hallOpts=adm?`<option value="0">كل المدرجات</option>`+HALLS.map(n=>`<option value="${n}">مدرج ${n}</option>`).join(""):`<option value="${P.hall}">مدرج ${P.hall}</option>`;
-  let h=`<h2>➕ نشر جديد</h2><div class="card">
+  let h=`<h2>📊 إحصائيات</h2>${statsCard()}<h2>➕ نشر جديد</h2><div class="card">
   <select id="f_sub"><option value="">بدون مادة (إعلان عام)</option>${subOpts}</select>
   <select id="f_type">${Object.entries(T).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select>
   <select id="f_hall">${hallOpts}</select>
@@ -214,7 +231,7 @@ async function manage(){
     const cs=await Promise.all(HALLS.map(n=>getDoc(doc(db,"halls",String(n)))));
     $("#codes").innerHTML=cs.map((c,i)=>`<label>مدرج ${HALLS[i]}</label><input class="hc" data-h="${HALLS[i]}" dir="ltr" value="${esc(c.exists()?c.data().code:"")}">`).join("")+`<button class="btn" onclick="saveCodes()">حفظ الأكواد</button>`;
   }
-  autoRun();
+  autoRun();loadStats();
 }
 W.pub=async()=>{
   const title=$("#f_title").value.trim();if(!title)return alert("اكتب العنوان");
@@ -278,9 +295,133 @@ function toast(m){
 const nudge=()=>{if(P&&P.approved&&tab==="home"&&!document.hidden)toast(MSGS[mi++%MSGS.length])};
 setTimeout(nudge,6000);setInterval(nudge,60000);
 
+/* ---------- منشورات جديدة (لحظياً) ---------- */
+let firstSnap=true;
+function paintDot(){
+  const b=document.querySelector("nav button");if(!b)return;
+  let e=b.querySelector(".dot");
+  if(newCnt){if(!e){e=document.createElement("em");e.className="dot";b.appendChild(e)}e.textContent=newCnt}else if(e)e.remove();
+}
+function watchPosts(){
+  watchLock();watchMentions();
+  if(unsubPosts)unsubPosts();
+  firstSnap=true;
+  const q=P.role==="admin"?collection(db,"posts"):query(collection(db,"posts"),where("hall","in",[P.hall,0]));
+  unsubPosts=onSnapshot(q,snap=>{
+    const fresh=snap.docChanges().filter(c=>c.type==="added"&&!c.doc.metadata.hasPendingWrites);
+    posts=sortNew(snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})})));
+    if(!firstSnap&&fresh.length){
+      toast("📢 جديد: "+esc(fresh[0].doc.data().title||""));
+      if(navigator.vibrate)navigator.vibrate(150);
+      if(tab!=="home"){newCnt+=fresh.length;paintDot()}
+    }
+    firstSnap=false;
+    if(tab==="home"||tab==="subjects")render();
+  },()=>{});
+}
+
+/* ---------- قفل الدردشة (للمدير فقط) ---------- */
+function watchLock(){
+  if(unsubLock)unsubLock();
+  unsubLock=onSnapshot(doc(db,"settings","chat"),s=>{chatLocked=!!(s.exists()&&s.data().locked);paintLock()},()=>{});
+}
+function paintLock(){
+  const b=$("#lockBar"),i=$("#cin"),s=$("#sendBtn");
+  if(!b||!i||!s)return;
+  const adm=P.role==="admin",off=chatLocked&&!adm;
+  b.innerHTML=(chatLocked?'<p class="empty">🔒 الدردشة مقفولة حالياً من المدير</p>':"")+(adm?`<button class="btn ${chatLocked?"alt":"red"}" onclick="toggleLock()">${chatLocked?"🔓 فتح الدردشة":"🔒 قفل الدردشة"}</button>`:"");
+  i.disabled=off;s.disabled=off;i.placeholder=off?"الدردشة مقفولة":"اكتب رسالة...";
+}
+W.toggleLock=async()=>{if(P.role!=="admin")return;try{await setDoc(doc(db,"settings","chat"),{locked:!chatLocked})}catch(e){err(e)}};
+
+/* ---------- منشن للجميع ---------- */
+const isMention=m=>(m.role==="admin"||m.role==="leader")&&/@الكل|@all/i.test(m.text||"");
+const hl=m=>isMention(m)?esc(m.text).replace(/@الكل|@all/gi,'<mark class="mn">$&</mark>'):esc(m.text);
+function watchMentions(){
+  unsubMen.forEach(f=>f());unsubMen=[];
+  if(P.role==="admin")return;
+  ["all","h"+P.hall].forEach(r=>{
+    let first=true;
+    unsubMen.push(onSnapshot(query(collection(db,"chats",r,"msgs"),orderBy("createdAt","desc"),limit(1)),snap=>{
+      if(!first)snap.docChanges().forEach(c=>{
+        if(c.type!=="added"||c.doc.metadata.hasPendingWrites)return;
+        const m=c.doc.data();
+        if(isMention(m)&&m.uid!==U.uid){toast("📣 "+esc(m.name)+": "+esc((m.text||"").slice(0,80)));if(navigator.vibrate)navigator.vibrate([150,80,150])}
+      });
+      first=false;
+    },()=>{}));
+  });
+}
+W.addAll=()=>{const i=$("#cin");if(!i)return;if(!/^@الكل/.test(i.value))i.value="@الكل "+i.value;i.focus()};
+
+/* ---------- الدردشة ---------- */
+const roomName=r=>r==="all"?"💬 الكل":"💬 مدرج "+r.slice(1);
+const chatRooms=()=>P.role==="admin"?["all",...HALLS.map(n=>"h"+n)]:["all","h"+P.hall];
+const tm=m=>m.createdAt?.seconds?new Date(m.createdAt.seconds*1000).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"}):"";
+W.setRoom=r=>{chatRoom=r;chatView()};
+function chatView(){
+  const rooms=chatRooms();
+  if(!rooms.includes(chatRoom))chatRoom=P.role==="admin"?"all":"h"+P.hall;
+  shell(`<h2>💬 الدردشة</h2><div class="chips">${rooms.map(r=>`<button class="chip ${r===chatRoom?"on":""}" onclick="setRoom('${r}')">${roomName(r)}</button>`).join("")}</div>
+  <div id="pinBar"></div>
+  <div id="msgs" class="msgs"><p class="empty">جاري التحميل...</p></div>
+  <div id="lockBar"></div>
+  <div class="row" style="margin-top:8px"><input id="cin" maxlength="500" placeholder="اكتب رسالة..." style="flex:4" onkeydown="if(event.key==='Enter')sendMsg()">${isMgr()?`<button class="btn ghost" style="margin:5px 0" aria-label="منشن للجميع" onclick="addAll()">📣</button>`:""}<button id="sendBtn" class="btn" style="margin:5px 0" onclick="sendMsg()">إرسال</button></div>`);
+  paintLock();
+  if(unsubPin)unsubPin();
+  unsubPin=onSnapshot(query(collection(db,"chats",chatRoom,"msgs"),where("pinned","==",true),limit(5)),snap=>{
+    const el=$("#pinBar");if(!el)return;
+    const ps=snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).slice(0,3);
+    el.innerHTML=ps.map(m=>`<div class="pin"><b>📌 ${esc(m.name)}</b>${hl(m)}${isMgr()?`<button class="mdel" aria-label="إلغاء التثبيت" onclick="pinMsg('${m.id}',false)">✕</button>`:""}</div>`).join("");
+  },()=>{});
+  if(unsubChat)unsubChat();
+  unsubChat=onSnapshot(query(collection(db,"chats",chatRoom,"msgs"),orderBy("createdAt","desc"),limit(60)),snap=>{
+    const el=$("#msgs");if(!el)return;
+    const ms=snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})})).reverse();
+    const stick=!el.dataset.init||el.scrollHeight-el.scrollTop-el.clientHeight<80;
+    el.innerHTML=ms.map(m=>`<div class="msg ${m.uid===U.uid?"me":""} ${isMention(m)?"ment":""}"><b>${m.pinned?"📌 ":""}${esc(m.name)}${m.role==="admin"?" 👑":m.role==="leader"?" ⭐":""}</b>${hl(m)}<small>${tm(m)}</small>${isMgr()?`<button class="mdel" aria-label="حذف" onclick="delMsg('${m.id}')">✕</button><button class="mpin" aria-label="تثبيت" onclick="pinMsg('${m.id}',${!m.pinned})">${m.pinned?"إلغاء 📌":"📌"}</button>`:""}</div>`).join("")||'<p class="empty">ابدأ أول رسالة 👋</p>';
+    el.dataset.init="1";
+    if(stick)el.scrollTop=el.scrollHeight;
+  },()=>{const el=$("#msgs");if(el)el.innerHTML='<p class="empty">تعذر تحميل الدردشة. راجع قواعد Firestore.</p>'});
+}
+W.sendMsg=async()=>{
+  if(chatLocked&&P.role!=="admin")return;
+  const el=$("#cin"),text=el.value.trim();if(!text)return;
+  el.value="";
+  try{await addDoc(collection(db,"chats",chatRoom,"msgs"),{text,uid:U.uid,name:P.name,role:P.role,createdAt:serverTimestamp()})}catch(e){el.value=text;err(e)}
+};
+W.pinMsg=async(id,v)=>{try{await updateDoc(doc(db,"chats",chatRoom,"msgs",id),{pinned:v})}catch(e){err(e)}};
+W.delMsg=async id=>{if(!confirm("حذف الرسالة؟"))return;try{await deleteDoc(doc(db,"chats",chatRoom,"msgs",id))}catch(e){err(e)}};
+
+/* ---------- المتصلين والإحصائيات ---------- */
+async function beat(){
+  if(!P||!P.approved||document.hidden)return;
+  try{await updateDoc(doc(db,"users",U.uid),{lastSeen:serverTimestamp()})}catch(e){}
+}
+setInterval(beat,60000);
+const statsCard=()=>`<div class="card"><div class="row"><div class="stat"><b id="stTot">…</b><br><span class="sub">مسجّلين</span></div><div class="stat"><b id="stOn">…</b><br><span class="sub">متصلين الآن</span></div></div><button class="btn ghost" onclick="loadStats()">تحديث</button></div>`;
+W.loadStats=async()=>{
+  try{
+    const cutoff=Date.now()-150000;let tot,on;
+    if(P.role==="admin"){
+      tot=(await getCountFromServer(query(collection(db,"users"),where("approved","==",true)))).data().count;
+      try{on=(await getDocs(query(collection(db,"users"),where("lastSeen",">",new Date(cutoff))))).size}catch(e){on=null}
+    }else{
+      const ds=(await getDocs(query(collection(db,"users"),where("hall","==",P.hall)))).docs.map(d=>d.data()).filter(u=>u.approved);
+      tot=ds.length;on=ds.filter(u=>u.lastSeen?.seconds*1000>cutoff).length;
+    }
+    if($("#stTot")){$("#stTot").textContent=tot;$("#stOn").textContent=on??"—"}
+  }catch(e){if($("#stTot")){$("#stTot").textContent="—";$("#stOn").textContent="—"}}
+};
+
 /* ---------- البداية ---------- */
 onAuthStateChanged(auth,async u=>{
   U=u;P=null;clearInterval(pendT);
+  if(unsubPosts){unsubPosts();unsubPosts=null}
+  if(unsubLock){unsubLock();unsubLock=null}
+  if(unsubPin){unsubPin();unsubPin=null}
+  unsubMen.forEach(f=>f());unsubMen=[];
+  if(unsubChat){unsubChat();unsubChat=null}
   if(!u)return loginView();
   try{
     const s=await getDoc(doc(db,"users",u.uid));
@@ -290,7 +431,7 @@ onAuthStateChanged(auth,async u=>{
       await setDoc(doc(db,"users",u.uid),P);
     }else return regView();
     if(!P.approved)return pendingView();
-    await load();tab="home";render();autoRun();
+    await load();tab="home";render();autoRun();watchPosts();beat();
   }catch(e){err(e);loginView()}
 });
 </script>
