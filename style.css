@@ -179,3 +179,27 @@ h2{font-size:15px}
 .menu i.av{border-radius:50%;background:var(--soft)}
 .note{text-align:center;color:var(--mut);font-size:12px;margin:8px 0}
 .menu em.tag{font-style:normal;background:var(--soft);color:var(--indtxt)}
+/* ---------- الدردشة حسب التصميم ---------- */
+.rooms{display:flex;gap:6px;margin:4px 0 10px}.rooms button{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:12px;padding:8px 2px;font:600 12.5px Cairo,sans-serif;cursor:pointer}
+.rooms button.on{border-color:var(--teal);background:rgba(20,184,166,.14);color:var(--teal)}
+.msgs.chat{background:none;border-radius:0;padding:0;height:calc(100vh - 330px);height:calc(100dvh - 330px);min-height:240px}
+.msgs.chat .msg{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:10px 16px;margin:0 0 10px;min-width:58%;max-width:88%;font-size:14.5px}
+.msgs.chat .msg.me{background:var(--soft);border-color:transparent;margin-inline-start:auto}
+.msgs.chat .msg b{color:var(--mut);font-weight:600;opacity:1}
+.msgs.chat .msg small{font-size:10px;opacity:.55;text-align:left}
+.msgs.chat .msg.ment{border-color:var(--sun);outline:0}
+.msgs.chat .macts{flex-wrap:nowrap}.msgs.chat .macts button{flex:1;min-width:0;background:none;padding:6px 2px}
+.msgs.chat .macts button:first-child{border-color:var(--teal);color:var(--teal)}
+.msgs.chat .macts button[onclick*="delMsg"]{color:var(--cor)}
+#pinBar .pin{border:1.5px solid var(--sun);border-radius:18px;background:rgba(245,158,11,.08);padding:10px 16px}#pinBar .pin b{color:var(--sun);opacity:1}
+/* صندوق الكتابة يفضل ظاهر فوق الشريط */
+body{--navh:calc(80px + env(safe-area-inset-bottom))}
+main:has(.msgs.chat){display:flex;flex-direction:column;height:calc(100vh - 85px - var(--navh));height:calc(100dvh - 85px - var(--navh));min-height:420px;padding-bottom:0}
+main:has(.msgs.chat)>*{flex:none}
+main:has(.msgs.chat)>.msgs.chat{flex:1;height:auto;min-height:0}
+#pinBar{max-height:110px;overflow-y:auto}
+.msgs.chat .macts button{white-space:nowrap;font-size:11.5px}
+#lockBar .btn{margin-top:0;padding:4px 10px;font-size:12px}#lockBar .empty{padding:4px}
+main:has(.msgs.chat)>.row{flex-wrap:nowrap;align-items:center}main:has(.msgs.chat)>.row>*{min-width:0;flex:none}main:has(.msgs.chat)>.row>input{flex:1}
+.rhead{display:flex;justify-content:space-between;align-items:center;gap:8px}.opts>button:disabled{opacity:.4;cursor:default}
+.card .opts{margin-bottom:0}

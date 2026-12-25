@@ -189,14 +189,16 @@ W.doReset=()=>{const e=$("#em").value.trim();if(!e)return alert("اكتب بري
 W.logout=()=>signOut(auth);
 
 function regView(){
-  app.innerHTML=`<div class="center"><h1>👋 كمّل بياناتك</h1><p class="sub">خطوة واحدة وتبدأ</p><div class="card" style="margin-top:16px">
-  <input id="rn" placeholder="الاسم الثلاثي"><input id="rp" type="tel" placeholder="رقم الموبايل" dir="ltr">
-  <select id="rh"><option value="">اختر المدرج</option>${HALLS.map(n=>`<option value="${n}">مدرج ${n}</option>`).join("")}</select>
-  <input id="rc" placeholder="الكود السري للمدرج (من المقرر)" dir="ltr">
-  <button class="btn" onclick="doReg()">تسجيل</button> <button class="btn ghost" onclick="logout()">خروج</button></div></div>`;
+  document.body.classList.add("inner");
+  app.innerHTML=`<header><div><span>مرة واحدة بس</span><b>أكمل بياناتك</b></div></header><main>
+  <label>الاسم بالكامل</label><input id="rn" placeholder="اكتب اسمك الثلاثي">
+  <label>رقم الموبايل</label><input id="rp" type="tel" placeholder="01xxxxxxxxx" dir="ltr">
+  <label>المدرج</label><div class="opts">${HALLS.map(n=>`<label class="mchk"><input type="radio" name="rh" value="${n}"><span>${n}</span></label>`).join("")}</div>
+  <label>كود المدرج</label><input id="rc" placeholder="الكود اللي أخدته من المقرر" dir="ltr">
+  <button class="btn wide big" onclick="doReg()">إرسال الطلب</button><button class="btn ghost wide" onclick="logout()">خروج</button></main>`;
 }
 W.doReg=async()=>{
-  const name=$("#rn").value.trim(),phone=$("#rp").value.trim(),hall=+$("#rh").value,code=$("#rc").value.trim();
+  const name=$("#rn").value.trim(),phone=$("#rp").value.trim(),hall=+(document.querySelector("input[name=rh]:checked")?.value||0),code=$("#rc").value.trim();
   if(!name||!phone||!hall||!code)return alert("اكتب كل البيانات");
   const d={name,phone,email:(U.email||"").toLowerCase(),hall,code,role:"student",approved:false,createdAt:serverTimestamp()};
   try{await setDoc(doc(db,"users",U.uid),d);P=d;pendingView()}catch(e){alert("الكود السري غير صحيح أو حدث خطأ. راجع الكود مع المقرر.")}
@@ -1012,7 +1014,7 @@ function pmView(){
   if(pmT.watch)return shell((watchList===false?'<p class="empty">تعذر التحميل</p>':watchList.map(t=>pmRow(t,t.staffName+" ← "+t.studentName,"مدرج "+t.studentHall,`openPmId('${t.id}')`)).join("")||'<p class="empty">مفيش رسائل</p>'),{s:"للقراءة فقط",t:"رسائل المقررين",back:"closePm()"});
   const t=pmT,mine=t.staff===U.uid||t.student===U.uid,id=t.id;
   const head={s:!mine?"المقرر "+t.staffName:t.staff===U.uid?"مدرج "+t.studentHall:"مقرر",t:t.staff===U.uid||!mine?t.studentName:t.staffName,back:"closePm()"};
-  shell(`${NOTE}<div id="pmsgs" class="msgs"><p class="empty">ابدأ أول رسالة 👋</p></div>
+  shell(`${NOTE}<div id="pmsgs" class="msgs chat"><p class="empty">ابدأ أول رسالة 👋</p></div>
   ${mine?`<div class="row" style="margin-top:8px"><input id="pin_" maxlength="500" placeholder="اكتب رسالة..." style="flex:4" onkeydown="if(event.key==='Enter')sendPm()"><button class="btn" style="margin:5px 0" onclick="sendPm()">إرسال</button></div>`:'<p class="empty">للقراءة فقط، لا يمكن الإرسال هنا</p>'}`,head);
   if(t.isNew&&!pmList.some(x=>x.id===id))return;
   listenPm(id);
@@ -1040,7 +1042,8 @@ W.sendPm=async()=>{
 };
 
 /* ---------- الدردشة ---------- */
-const roomName=r=>r==="all"?"💬 الكل":r==="dms"||r==="mine"?"✉️ الخاص":isDm(r)?"✉️ المدير":"💬 مدرج "+r.slice(1);
+const roomName=r=>r==="all"?"العامة":r==="dms"||r==="mine"?"الخاص":isDm(r)?"المدير":"مدرج "+r.slice(1);
+const who=m=>m.role==="admin"?"المدير العام":esc(m.name)+(m.role==="leader"?" • مقرر":"");
 const chatRooms=()=>["all",...(isAdmin()?allowedHalls():[P.hall]).map(n=>"h"+n),isAdmin()?"dms":"mine"];
 const tm=m=>m.createdAt?.seconds?new Date(m.createdAt.seconds*1000).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"}):"";
 W.setRoom=r=>{replyTo=null;msgSel=null;if(isAdmin()&&isDm(chatRoom))markSeen(chatRoom.slice(3));chatRoom=r;chatView()};
@@ -1048,20 +1051,20 @@ function chatView(){
   const rooms=chatRooms(),adm=isAdmin();
   if(!rooms.includes(chatRoom)&&!isDm(chatRoom))chatRoom=adm?"all":"h"+P.hall;
   if(unsubPin){unsubPin();unsubPin=null}
-  const chips=`<div class="chips">${rooms.map(r=>`<button class="chip ${r===chatRoom||((r==="dms"||r==="mine")&&isDm(chatRoom))?"on":""}" onclick="setRoom('${r}')">${roomName(r)}</button>`).join("")}</div>`;
+  const chips=`<div class="rooms">${rooms.map(r=>`<button class="${r===chatRoom||((r==="dms"||r==="mine")&&isDm(chatRoom))?"on":""}" onclick="setRoom('${r}')">${roomName(r)}</button>`).join("")}</div>`;
   if(chatRoom==="mine"){if(unsubChat){unsubChat();unsubChat=null}return myHub(chips)}
   if(chatRoom==="dms"){if(unsubChat){unsubChat();unsubChat=null}return dmHub(chips)}
   const adminDm=adm&&isDm(chatRoom);
-  shell(`<h2>${adminDm?"✉️ "+esc(dmName(chatRoom.slice(3))):"💬 الدردشة"}</h2>${chips}${adminDm?`<button class="chip" onclick="setRoom('dms')">⬅️ رجوع لقائمة الطلاب</button>`:""}
+  shell(`${chips}${adminDm?`<h2>${esc(dmName(chatRoom.slice(3)))}</h2>`:""}${adminDm?`<button class="chip" onclick="setRoom('dms')">⬅️ رجوع لقائمة الطلاب</button>`:""}
   <div id="pinBar"></div>${isDm(chatRoom)?NOTE:""}
-  <div id="msgs" class="msgs"><p class="empty">جاري التحميل...</p></div>
+  <div id="msgs" class="msgs chat"><p class="empty">جاري التحميل...</p></div>
   <div id="lockBar"></div><div id="replyBar"></div>
   <div class="row" style="margin-top:8px"><input id="cin" maxlength="500" placeholder="اكتب رسالة..." style="flex:4" onkeydown="if(event.key==='Enter')sendMsg()">${can("mention")&&!isDm(chatRoom)?`<button class="btn ghost" style="margin:5px 0" aria-label="منشن للجميع" onclick="addAll()">📣</button>`:""}<button id="sendBtn" class="btn" style="margin:5px 0" onclick="sendMsg()">إرسال</button></div>`);
   paintLock();
   unsubPin=onSnapshot(query(collection(db,"chats",chatRoom,"msgs"),where("pinned","==",true),limit(5)),snap=>{
     const el=$("#pinBar");if(!el)return;
     const ps=snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).slice(0,3);
-    el.innerHTML=ps.map(m=>`<div class="pin"><b>📌 ${esc(m.name)}</b>${hl(m)}${can("pin")?`<button class="mdel" aria-label="إلغاء التثبيت" onclick="pinMsg('${m.id}',false)">✕</button>`:""}</div>`).join("");
+    el.innerHTML=ps.map(m=>`<div class="pin"><b>رسالة مثبتة</b>${hl(m)}${can("pin")?`<button class="mdel" aria-label="إلغاء التثبيت" onclick="pinMsg('${m.id}',false)">✕</button>`:""}</div>`).join("");
   },()=>{});
   if(unsubChat)unsubChat();
   unsubChat=onSnapshot(query(collection(db,"chats",chatRoom,"msgs"),orderBy("createdAt","desc"),limit(60)),snap=>{
@@ -1069,7 +1072,7 @@ function chatView(){
     const ms=snap.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})})).reverse();
     const stick=!el.dataset.init||el.scrollHeight-el.scrollTop-el.clientHeight<80;
     const paint=()=>{msgCache={};ms.forEach(m=>msgCache[m.id]=m);
-    el.innerHTML=ms.map(m=>`<div class="msg ${m.uid===U.uid?"me":""} ${isMention(m)?"ment":""}" onclick="selMsg('${m.id}')"><b>${m.pinned?"📌 ":""}${esc(m.name)}${m.role==="admin"?" 👑":m.role==="leader"?" ⭐":""}</b>${m.replyTo?`<div class="quote">${esc(m.replyTo.name)}: ${esc(m.replyTo.text)}</div>`:""}${hl(m)}<small>${tm(m)}</small>${msgSel===m.id?`<div class="macts"><button onclick="event.stopPropagation();replyMsg('${m.id}')">رد هنا</button>${adm&&m.uid!==U.uid&&!isDm(chatRoom)&&m.role!=="admin"?`<button onclick="event.stopPropagation();replyPrivate('${m.id}')">رد خاص</button>`:""}${can("pin")?`<button onclick="event.stopPropagation();pinMsg('${m.id}',${!m.pinned})">${m.pinned?"إلغاء التثبيت":"تثبيت"}</button>`:""}${can("delMsg")?`<button onclick="event.stopPropagation();delMsg('${m.id}')">حذف</button>`:""}</div>`:""}</div>`).join("")||'<p class="empty">ابدأ أول رسالة 👋</p>';};
+    el.innerHTML=ms.map(m=>`<div class="msg ${m.uid===U.uid?"me":""} ${isMention(m)?"ment":""}" onclick="selMsg('${m.id}')"><b>${m.pinned?"📌 ":""}${who(m)}</b>${m.replyTo?`<div class="quote">${esc(m.replyTo.name)}: ${esc(m.replyTo.text)}</div>`:""}${hl(m)}<small>${tm(m)}</small>${msgSel===m.id?`<div class="macts"><button onclick="event.stopPropagation();replyMsg('${m.id}')">رد هنا</button>${adm&&m.uid!==U.uid&&!isDm(chatRoom)&&m.role!=="admin"?`<button onclick="event.stopPropagation();replyPrivate('${m.id}')">رد خاص</button>`:""}${can("pin")?`<button onclick="event.stopPropagation();pinMsg('${m.id}',${!m.pinned})">${m.pinned?"إلغاء التثبيت":"تثبيت"}</button>`:""}${can("delMsg")?`<button onclick="event.stopPropagation();delMsg('${m.id}')">حذف</button>`:""}</div>`:""}</div>`).join("")||'<p class="empty">ابدأ أول رسالة 👋</p>';};
     repaintMsgs=paint;paint();
     el.dataset.init="1";
     if(stick)el.scrollTop=el.scrollHeight;
@@ -1205,10 +1208,10 @@ W.setFol=v=>{folAll=v;render()};
 W.closeFol=()=>{folId=null;folData=null;render()};
 
 /* ---------- الركن الديني + مرفق صور الورد اليومي ---------- */
-const RK={dhikr:"🌅 الأذكار",wird:"📖 الورد اليومي"};
+const RK={dhikr:"الأذكار",wird:"الورد اليومي"};
 W.setRSeg=k=>{rSeg=k;paintRelig()};
 async function religView(){
-  shell(`<h2>🕌 الركن الديني</h2><div id="rbox"><p class="empty">جاري التحميل...</p></div>`);
+  shell(`<div id="rbox"><p class="empty">جاري التحميل...</p></div>`);
   await loadRelig();paintRelig();
 }
 async function loadRelig(){
@@ -1219,13 +1222,20 @@ async function loadRelig(){
   }catch(e){rItems=[];rDone={}}
   try{const s=await getDoc(doc(db,"rstats",U.uid));rStats=s.exists()?s.data():{}}catch(e){rStats={}}
 }
+let wirdOpen="";
+W.readWird=id=>{
+  const x=rItems.find(i=>i.id===id);if(!x)return;
+  if((x.attach||[]).length&&!x.text)return W.openRelAtt(id,0);
+  wirdOpen=wirdOpen===id?"":id;paintRelig();
+};
 const rCard=x=>{
+  const wird=x.kind==="wird",done=rDone[x.id],has=x.text||(x.attach||[]).length;
   const imgs=(x.attach||[]).map((a,i)=>`<button class="btn ghost sm" onclick="openRelAtt('${x.id}',${i})">${attIcon(a)} ${esc(a.name||"صورة الورد")}</button>`).join(" ");
-  return `<div class="card ${rDone[x.id]?"done":""}">
-    <h3>${esc(x.title)}</h3>
-    ${x.text?`<p>${esc(x.text)}</p>`:""}
-    ${imgs?`<div class="atts">${imgs}</div>`:""}
-    <button class="btn ${rDone[x.id]?"alt":""}" onclick="rTick('${x.id}')">${rDone[x.id]?"✅ تم (اضغط للتراجع)":"تم ✅"}</button>
+  const body=`${x.text?`<p>${esc(x.text)}</p>`:""}${imgs?`<div class="atts">${imgs}</div>`:""}`;
+  return `<div class="card">
+    <div class="rhead"><h3>${esc(x.title)}</h3><span class="sub">${wird?"ورد اليوم":x.daily?"يومي":"اليوم"}</span></div>
+    ${wird?(has?`<button class="btn wide" onclick="readWird('${x.id}')">قراءة</button>${wirdOpen===x.id?body:""}`:""):body}
+    <button class="btn wide ${wird?(done?"line-teal":"ghost"):""}" onclick="rTick('${x.id}')">${done?"✓ تم":"تم"}</button>
     ${can("relig")?`<small id="rc_${x.id}"></small>`:""}
   </div>`;
 };
@@ -1457,11 +1467,19 @@ const finalBanner=()=>{
   const n=posts.filter(p=>p.type==="final").length;
   return n?`<div class="card" onclick="goFinal()" style="cursor:pointer;border:2px solid var(--cor)"><b>🎯 وقت الفينل${!finalOpen?" (مغلق للطلاب)":""}</b><p>${n} ملف ومراجعة متاحة. اضغط لفتح الصفحة</p></div>`:"";
 };
+const FKL={"ملزمة":"ملازم","ملخص":"ملخصات","اختبار":"اختبارات","":"ملفات أخرى"};
+let finSel="";
+W.pickFin=k=>{finSel=finSel===k?"":k;render()};
 function finalHtml(){
   if(!finalOpen&&!isAdmin())return `<div class="card" style="text-align:center;padding:28px 16px"><div style="font-size:46px">🔒</div><h3>قسم الفينل مغلق حالياً</h3><p class="sub">سيتم فتحه من الإدارة عند اقتراب وقت الامتحانات النهائية.</p></div>`;
-  const list=posts.filter(p=>p.type==="final"),by={};
-  list.forEach(p=>{(by[p.subjectId||""]=by[p.subjectId||""]||[]).push(p)});
-  return `${!finalOpen?'<span class="b assignment">مغلق للطلاب</span>':""}${can("post")?`<button class="btn" onclick="goFinalPub()">نشر في الفينل</button>`:""}${Object.keys(by).map(k=>`<h2>${esc(subName(k)||"عام")}</h2>${FK.concat("").map(kind=>{const a=by[k].filter(p=>(FK.includes(p.finalKind)?p.finalKind:"")===kind);return a.length?`${kind?`<p class="sub">${kind}</p>`:""}${a.map(card).join("")}`:""}).join("")}`).join("")||'<p class="empty">لسه مفيش مواد فينل</p>'}`;
+  const list=posts.filter(p=>p.type==="final"),kindOf=p=>FK.includes(p.finalKind)?p.finalKind:"";
+  const ids=[...subjects.map(x=>x.id),""].filter(id=>list.some(p=>(subName(p.subjectId)?p.subjectId:"")===id));
+  return `${!finalOpen?'<span class="b assignment">مغلق للطلاب</span>':""}${can("post")?`<button class="btn wide big" onclick="goFinalPub()">＋ نشر في الفينل</button>`:""}${ids.map(id=>{
+    const mine=list.filter(p=>(subName(p.subjectId)?p.subjectId:"")===id);
+    const kinds=[...FK,...(mine.some(p=>!kindOf(p))?[""]:[])];
+    const open=kinds.find(k=>finSel===id+"|"+k);
+    return `<div class="card"><h3>${esc(subName(id)||"عام")}</h3><div class="opts">${kinds.map(k=>{const n=mine.filter(p=>kindOf(p)===k).length;return `<button class="${open===k?"on":""}" ${n?"":"disabled"} onclick="pickFin('${id}|${k}')">${FKL[k]}${n?" ("+n+")":""}</button>`}).join("")}</div></div>${open!==undefined?mine.filter(p=>kindOf(p)===open).map(card).join(""):""}`;
+  }).join("")||'<p class="empty">لسه مفيش مواد فينل</p>'}`;
 }
 W.goFinal=()=>{tab="subjects";curSub=null;subSeg="final";render()};
 W.goFinalPub=()=>{presetType="final";tab="me";mpage="materials";render()};
